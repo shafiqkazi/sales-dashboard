@@ -1,1 +1,21 @@
-
+name: Check SalesOne connection
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Open the login page (no password used)
+        run: |
+          code=$(curl -sS -L -c cookies.txt -o /dev/null -w '%{http_code}' --connect-timeout 30 --max-time 90 \
+            'https://slsprd.bpl.net:8443/ords/r/xxbxm_ws/salesapp/login' 2>error.txt) && rc=0 || rc=$?
+          echo "curl exit: $rc, HTTP status: $code"
+          if [ "$rc" = "0" ] && [ "$code" = "200" ]; then
+            echo "RESULT: GitHub can reach the SalesOne address"
+          else
+            echo "RESULT: not confirmed"
+            sed -E 's#https?://[^ ]+#[url]#g' error.txt
+            exit 1
+          fi
