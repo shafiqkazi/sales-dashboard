@@ -1,0 +1,40 @@
+name: K1 dashboard update
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Update the dashboard (leave off for preview)
+        type: boolean
+        default: false
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: k1-dashboard-update
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check reports and prepare files
+        env:
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+        run: python3 k1_update.py ${{ inputs.apply && '--apply' || '' }}
+      - name: Save to GitHub and publish
+        if: ${{ inputs.apply }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f k1_state.json ] || [ -z "$(git status --porcelain data.xlsx Sales_trend.xlsx k1_state.json)" ]; then
+            echo "Nothing to save"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add k1_state.json data.xlsx Sales_trend.xlsx
+          git commit -m "K1 automatic sales update"
+          git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
+          echo "RESULT: SAVED TO GITHUB - dashboard publishing requested"
